@@ -23,6 +23,7 @@ interface DesiredBot {
  botId: string;
  cipher: string;
  presence: GatewayPresenceUpdateData;
+ guilds: Set<string>;
 }
 
 interface ManagerOptions {
@@ -110,9 +111,17 @@ export default class Manager {
    const desired = await this.buildDesired();
 
    await Promise.all(
-    [...desired.values()].map((bot) => {
+    [...desired.values()].map(async (bot) => {
      const existing = this.live.get(bot.botId);
-     if (existing) return existing.applyPresence(bot.presence);
+     if (!existing) return this.connect(bot);
+
+     const resharded = existing.applyGuilds([...bot.guilds]);
+     await existing.applyPresence(bot.presence);
+     if (!resharded) return undefined;
+
+     this.live.delete(bot.botId);
+     await existing.dispose();
+
      return this.connect(bot);
     }),
    );
@@ -158,13 +167,19 @@ export default class Manager {
    }
 
    const botId = getBotIdFromToken(token);
-   if (desired.has(botId)) continue;
+   const known = desired.get(botId);
+
+   if (known) {
+    known.guilds.add(row.guild);
+    continue;
+   }
 
    desired.set(botId, {
     token,
     botId,
     cipher: row.botToken,
     presence: buildPresence(row),
+    guilds: new Set([row.guild]),
    });
   }
 
@@ -179,6 +194,7 @@ export default class Manager {
    bot.token,
    bot.presence,
    this.logger,
+   [...bot.guilds],
   );
   this.live.set(bot.botId, satellite);
 
