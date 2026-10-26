@@ -145,11 +145,14 @@ export default class Manager {
  };
 
  private buildDesired = async (): Promise<Map<string, DesiredBot>> => {
-  const [ticketRows, welcomeRows] = await Promise.all([
+  const [ticketRows, welcomeRows, giveawayRows] = await Promise.all([
    this.prisma.ticketSetting.findMany({ where: { botToken: { not: null } } }),
    this.prisma.welcomeSetting.findMany({ where: { botToken: { not: null } } }),
+   this.prisma.giveawaySetting
+    .findMany({ where: { botToken: { not: null } } })
+    .catch(() => []),
   ]);
-  const rows = [...ticketRows, ...welcomeRows];
+  const rows = [...ticketRows, ...welcomeRows, ...giveawayRows];
   const desired = new Map<string, DesiredBot>();
 
   for (const row of rows) {
