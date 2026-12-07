@@ -145,14 +145,43 @@ export default class Manager {
  };
 
  private buildDesired = async (): Promise<Map<string, DesiredBot>> => {
-  const [ticketRows, welcomeRows, giveawayRows] = await Promise.all([
+  const [ticketRows, welcomeRows, giveawayRows, verificationRows, rpRows, suggestionRows] =
+   await Promise.all([
    this.prisma.ticketSetting.findMany({ where: { botToken: { not: null } } }),
    this.prisma.welcomeSetting.findMany({ where: { botToken: { not: null } } }),
    this.prisma.giveawaySetting
     .findMany({ where: { botToken: { not: null } } })
-    .catch(() => []),
+    .catch((error: unknown) => {
+     this.logger.warn("[Manager] giveawaySetting lookup failed:", error);
+     return [];
+    }),
+   this.prisma.verificationSetting
+    .findMany({ where: { botToken: { not: null } } })
+    .catch((error: unknown) => {
+     this.logger.warn("[Manager] verificationSetting lookup failed:", error);
+     return [];
+    }),
+   this.prisma.rPSetting
+    .findMany({ where: { botToken: { not: null } } })
+    .catch((error: unknown) => {
+     this.logger.warn("[Manager] rPSetting lookup failed:", error);
+     return [];
+    }),
+   this.prisma.suggestionSetting
+    .findMany({ where: { botToken: { not: null } } })
+    .catch((error: unknown) => {
+     this.logger.warn("[Manager] suggestionSetting lookup failed:", error);
+     return [];
+    }),
   ]);
-  const rows = [...ticketRows, ...welcomeRows, ...giveawayRows];
+  const rows = [
+   ...ticketRows,
+   ...welcomeRows,
+   ...giveawayRows,
+   ...verificationRows,
+   ...rpRows,
+   ...suggestionRows,
+  ];
   const desired = new Map<string, DesiredBot>();
 
   for (const row of rows) {
