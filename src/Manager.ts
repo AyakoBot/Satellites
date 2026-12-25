@@ -144,44 +144,31 @@ export default class Manager {
   }
  };
 
+ private optionalRows = <T>(table: string, rows: Promise<T[]>): Promise<T[]> =>
+  rows.catch((error: unknown) => {
+   this.logger.warn(`[Manager] ${table} lookup failed:`, error);
+   return [];
+  });
+
  private buildDesired = async (): Promise<Map<string, DesiredBot>> => {
-  const [ticketRows, welcomeRows, giveawayRows, verificationRows, rpRows, suggestionRows] =
+  const withToken = { where: { botToken: { not: null } } };
+  const rows = (
    await Promise.all([
-   this.prisma.ticketSetting.findMany({ where: { botToken: { not: null } } }),
-   this.prisma.welcomeSetting.findMany({ where: { botToken: { not: null } } }),
-   this.prisma.giveawaySetting
-    .findMany({ where: { botToken: { not: null } } })
-    .catch((error: unknown) => {
-     this.logger.warn("[Manager] giveawaySetting lookup failed:", error);
-     return [];
-    }),
-   this.prisma.verificationSetting
-    .findMany({ where: { botToken: { not: null } } })
-    .catch((error: unknown) => {
-     this.logger.warn("[Manager] verificationSetting lookup failed:", error);
-     return [];
-    }),
-   this.prisma.rPSetting
-    .findMany({ where: { botToken: { not: null } } })
-    .catch((error: unknown) => {
-     this.logger.warn("[Manager] rPSetting lookup failed:", error);
-     return [];
-    }),
-   this.prisma.suggestionSetting
-    .findMany({ where: { botToken: { not: null } } })
-    .catch((error: unknown) => {
-     this.logger.warn("[Manager] suggestionSetting lookup failed:", error);
-     return [];
-    }),
-  ]);
-  const rows = [
-   ...ticketRows,
-   ...welcomeRows,
-   ...giveawayRows,
-   ...verificationRows,
-   ...rpRows,
-   ...suggestionRows,
-  ];
+    this.prisma.ticketSetting.findMany(withToken),
+    this.prisma.welcomeSetting.findMany(withToken),
+    this.optionalRows("giveawaySetting", this.prisma.giveawaySetting.findMany(withToken)),
+    this.optionalRows("verificationSetting", this.prisma.verificationSetting.findMany(withToken)),
+    this.optionalRows("rPSetting", this.prisma.rPSetting.findMany(withToken)),
+    this.optionalRows("suggestionSetting", this.prisma.suggestionSetting.findMany(withToken)),
+    this.optionalRows("moderationSetting", this.prisma.moderationSetting.findMany(withToken)),
+    this.optionalRows("antiSpamSetting", this.prisma.antiSpamSetting.findMany(withToken)),
+    this.optionalRows("antiRaidSetting", this.prisma.antiRaidSetting.findMany(withToken)),
+    this.optionalRows("antiVirusSetting", this.prisma.antiVirusSetting.findMany(withToken)),
+    this.optionalRows("invitesSetting", this.prisma.invitesSetting.findMany(withToken)),
+    this.optionalRows("votePunishSetting", this.prisma.votePunishSetting.findMany(withToken)),
+    this.optionalRows("appealSetting", this.prisma.appealSetting.findMany(withToken)),
+   ])
+  ).flat();
   const desired = new Map<string, DesiredBot>();
 
   for (const row of rows) {
